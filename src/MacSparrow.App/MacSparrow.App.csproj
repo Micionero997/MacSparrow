@@ -1,0 +1,36 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net10.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <BuiltInComInteropSupport>true</BuiltInComInteropSupport>
+    <ApplicationManifest>app.manifest</ApplicationManifest>
+    <AvaloniaUseCompiledBindingsByDefault>true</AvaloniaUseCompiledBindingsByDefault>
+    <AssemblyName>MacSparrow</AssemblyName>
+    <RootNamespace>MacSparrow.App</RootNamespace>
+    <Version>1.0.0</Version>
+    <Product>MacSparrow</Product>
+    <Description>Utility multipiattaforma per creare USB avviabili di installazione macOS per Mac con processore Intel</Description>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <AvaloniaResource Include="Assets\**" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Avalonia" Version="11.2.5" />
+    <PackageReference Include="Avalonia.Desktop" Version="11.2.5" />
+    <PackageReference Include="Avalonia.Themes.Fluent" Version="11.2.5" />
+    <PackageReference Include="Avalonia.Fonts.Inter" Version="11.2.5" />
+    <PackageReference Include="CommunityToolkit.Mvvm" Version="8.4.0" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\MacSparrow.Core\MacSparrow.Core.csproj" />
+    <ProjectReference Include="..\MacSparrow.Platform.Windows\MacSparrow.Platform.Windows.csproj" />
+    <ProjectReference Include="..\MacSparrow.Platform.MacOs\MacSparrow.Platform.MacOs.csproj" />
+  </ItemGroup>
+
+</Project>

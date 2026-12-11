@@ -1,0 +1,53 @@
+name: Build Windows & macOS Intel
+
+on:
+  push:
+    branches: [ main, master ]
+  pull_request:
+    branches: [ main, master ]
+  workflow_dispatch:
+
+jobs:
+  build-and-test:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: windows-latest
+            rid: win-x64
+            artifact: MacSparrow-win-x64
+          - os: macos-latest
+            rid: osx-x64
+            artifact: MacSparrow-macos-intel-x64
+
+    runs-on: ${{ matrix.os }}
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup .NET 10 SDK
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+
+      - name: Restore dependencies
+        run: dotnet restore MacSparrow.sln
+
+      - name: Run xUnit tests
+        run: dotnet test tests/MacSparrow.Tests/MacSparrow.Tests.csproj --configuration Release --no-restore
+
+      - name: Publish ${{ matrix.rid }} standalone package
+        run: >
+          dotnet publish src/MacSparrow.App/MacSparrow.App.csproj
+          --configuration Release
+          --runtime ${{ matrix.rid }}
+          --self-contained true
+          -p:PublishSingleFile=false
+          --output ./publish/${{ matrix.rid }}
+
+      - name: Upload build artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: ${{ matrix.artifact }}
+          path: ./publish/${{ matrix.rid }}

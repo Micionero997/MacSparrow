@@ -1,0 +1,29 @@
+## .NET / Visual Studio / Rider / Avalonia
+bin/
+obj/
+out/
+publish/
+artifacts/
+.vs/
+.idea/
+.vscode/
+*.user
+*.suo
+*.userosscache
+*.sln.docstates
+TestResults/
+coverage*.xml
+.dotnet_home/
+
+## OS metadata
+.DS_Store
+Thumbs.db
+
+## Local disk images & recovery caches
+*.dmg
+*.iso
+*.raw
+*.img
+*.cdr
+*.chunklist
+*.part
