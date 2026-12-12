@@ -12,12 +12,15 @@ using Microsoft.Win32.SafeHandles;
 namespace MacSparrow.Platform.Windows;
 
 /// <summary>
-/// Implementazione nativa Windows per il rilevamento sicuro e la scrittura raw a basso livello (Win32 IOCTL)
-/// delle unità USB rimovibili per installer Mac Intel.
+/// Implementazione nativa Windows per il rilevamento sicuro (escludendo slot SD/USB fantasma da 0 GB)
+/// e la scrittura fisica diretta non bufferizzata (RandomAccess + Win32 IOCTL) delle unità USB per Mac Intel.
 /// </summary>
 [SupportedOSPlatform("windows")]
 public sealed class WindowsUsbDiskService : IUsbDiskService
 {
+    // Scarta slot lettori di schede SD/MicroSD vuoti (Size = 0) o supporti < 1 GB inutilizzabili per macOS
+    private const long MinimumValidUsbBytes = 1_000_000_000L;
+
     private const uint GenericRead = 0x80000000;
     private const uint GenericWrite = 0x40000000;
     private const uint FileShareRead = 0x00000001;
@@ -28,10 +31,11 @@ public sealed class WindowsUsbDiskService : IUsbDiskService
     private const uint FsctlLockVolume = 0x00090018;
     private const uint FsctlDismountVolume = 0x00090020;
     private const uint FsctlAllowExtendedDasdIo = 0x00090083;
+    private const uint IoctlDiskGetLengthInfo = 0x0007405C;
     private const uint IoctlDiskDeleteDriveLayout = 0x0007C100;
     private const uint IoctlDiskUpdateProperties = 0x00070140;
 
-    public string PlatformName => "Windows (Win32 Raw Disk Engine)";
+    public string PlatformName => "Windows (Win32 Direct Raw Engine)";
 
     public bool HasAdministrativePrivileges()
     {
@@ -88,13 +92,19 @@ public sealed class WindowsUsbDiskService : IUsbDiskService
                     int diskNumber = Convert.ToInt32(disk["Number"]);
                     bool isBoot = disk["IsBoot"] is bool b && b;
                     bool isSystem = disk["IsSystem"] is bool s && s;
-                    if (isBoot || isSystem || diskNumber == 0)
+                    if (isBoot || isSystem || diskNumber <= 0)
                     {
                         continue;
                     }
 
-                    string friendlyName = (disk["FriendlyName"]?.ToString() ?? $"USB Disk {diskNumber}").Trim();
                     long sizeBytes = Convert.ToInt64(disk["Size"] ?? 0L);
+                    if (sizeBytes < MinimumValidUsbBytes)
+                    {
+                        // Ignora lettori di schede USB vuoti (0 GB) o partizioni virtuali minuscole
+                        continue;
+                    }
+
+                    string friendlyName = (disk["FriendlyName"]?.ToString() ?? $"USB Disk {diskNumber}").Trim();
                     ushort partStyleCode = Convert.ToUInt16(disk["PartitionStyle"] ?? 0);
                     string partStyle = partStyleCode switch
                     {
@@ -123,7 +133,6 @@ public sealed class WindowsUsbDiskService : IUsbDiskService
             }
             catch
             {
-                // Fallback su Win32_DiskDrive se il namespace Storage WMI non è disponibile
                 results.AddRange(QueryWin32DiskDriveFallback(cancellationToken));
             }
 
@@ -143,8 +152,8 @@ public sealed class WindowsUsbDiskService : IUsbDiskService
 
         using var openedImage = DiskImageReader.Open(sourceImagePath);
 
-        logger?.Invoke($"Blocco e smontaggio dei volumi montati su Disco {targetUsb.DiskNumber}...");
-        var lockedVolumes = LockAndDismountVolumes(targetUsb.MountedDriveLetters, logger);
+        logger?.Invoke($"Blocco e smontaggio di tutti i volumi (inclusi EFI/HFS+ privi di lettera) su Disco {targetUsb.DiskNumber}...");
+        var lockedVolumes = LockAndDismountAllDiskVolumes(targetUsb.DiskNumber, targetUsb.MountedDriveLetters, logger);
 
         try
         {
@@ -160,24 +169,26 @@ public sealed class WindowsUsbDiskService : IUsbDiskService
             if (diskHandle.IsInvalid)
             {
                 int err = Marshal.GetLastWin32Error();
-                throw new Win32Exception(err, $"Impossibile aprire {targetUsb.DeviceId} in scrittura (codice Win32 {err}). Esegui MacSparrow come Amministratore.");
+                throw new Win32Exception(err, $"Impossibile aprire {targetUsb.DeviceId} in scrittura (codice Win32 {err}).");
             }
 
-            // Rimuove il layout precedente in modo che Windows consenta la scrittura raw su tutta la superficie del disco
             SendIoctl(diskHandle, FsctlAllowExtendedDasdIo);
             SendIoctl(diskHandle, IoctlDiskDeleteDriveLayout);
             SendIoctl(diskHandle, IoctlDiskUpdateProperties);
 
-            await using var diskStream = new FileStream(diskHandle, FileAccess.ReadWrite, bufferSize: 1024 * 1024, isAsync: false);
-            await RawUsbImageWriter.WriteImageToPhysicalStreamAsync(
+            long exactDiskBytes = TryGetExactDiskLengthBytes(diskHandle) ?? targetUsb.SizeBytes;
+            logger?.Invoke($"Capacità fisica esatta rilevata dal kernel: {exactDiskBytes:N0} byte ({exactDiskBytes / 512:N0} settori LBA).");
+
+            await RawUsbImageWriter.WriteImageToPhysicalHandleAsync(
                 openedImage,
-                diskStream,
-                targetUsb.SizeBytes,
+                diskHandle,
+                exactDiskBytes,
                 volumeLabel,
                 progress,
                 logger,
                 cancellationToken);
 
+            FlushFileBuffers(diskHandle);
             SendIoctl(diskHandle, IoctlDiskUpdateProperties);
         }
         finally
@@ -251,16 +262,69 @@ public sealed class WindowsUsbDiskService : IUsbDiskService
 
         foreach (ManagementObject part in partSearcher.Get())
         {
-            if (part["DriveLetter"] is char c && char.IsLetter(c))
+            object? rawDl = part["DriveLetter"];
+            if (rawDl is char c && char.IsLetter(c))
             {
                 letters.Add($"{char.ToUpperInvariant(c)}:");
             }
-            else if (part["DriveLetter"] is ushort code && code >= 'A' && code <= 'Z')
+            else if (rawDl is ushort code && ((code >= 'A' && code <= 'Z') || (code >= 'a' && code <= 'z')))
             {
-                letters.Add($"{(char)code}:");
+                letters.Add($"{char.ToUpperInvariant((char)code)}:");
+            }
+            else if (rawDl is string s && s.Length > 0 && char.IsLetter(s[0]))
+            {
+                letters.Add($"{char.ToUpperInvariant(s[0])}:");
             }
         }
         return letters.Distinct(StringComparer.OrdinalIgnoreCase).ToArray();
+    }
+
+    private static List<string> GetAllVolumeDevicePathsForDisk(int diskNumber, string[] fallbackDriveLetters)
+    {
+        var devicePaths = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+
+        foreach (string rawLetter in fallbackDriveLetters)
+        {
+            string letter = rawLetter.TrimEnd('\\', '/');
+            if (letter.Length == 2 && letter[1] == ':')
+            {
+                devicePaths.Add($@"\\.\{letter}");
+            }
+        }
+
+        try
+        {
+            var scope = new ManagementScope(@"\\.\root\Microsoft\Windows\Storage");
+            scope.Connect();
+            using var partSearcher = new ManagementObjectSearcher(
+                scope,
+                new ObjectQuery($"SELECT AccessPaths FROM MSFT_Partition WHERE DiskNumber = {diskNumber}"));
+
+            foreach (ManagementObject part in partSearcher.Get())
+            {
+                if (part["AccessPaths"] is string[] accessPaths)
+                {
+                    foreach (string ap in accessPaths)
+                    {
+                        string trimmed = ap.TrimEnd('\\', '/');
+                        if (trimmed.StartsWith(@"\\?\Volume{", StringComparison.OrdinalIgnoreCase))
+                        {
+                            devicePaths.Add(@"\\.\" + trimmed[4..]);
+                        }
+                        else if (trimmed.Length == 2 && trimmed[1] == ':' && char.IsLetter(trimmed[0]))
+                        {
+                            devicePaths.Add($@"\\.\{trimmed}");
+                        }
+                    }
+                }
+            }
+        }
+        catch
+        {
+            // Se Storage WMI non risponde, restano attivi i path delle lettere unità
+        }
+
+        return devicePaths.ToList();
     }
 
     private static List<UsbDiskInfo> QueryWin32DiskDriveFallback(CancellationToken cancellationToken)
@@ -278,9 +342,14 @@ public sealed class WindowsUsbDiskService : IUsbDiskService
                 continue;
             }
 
+            long size = Convert.ToInt64(drive["Size"] ?? 0L);
+            if (size < MinimumValidUsbBytes)
+            {
+                continue;
+            }
+
             string deviceId = drive["DeviceID"]?.ToString() ?? $@"\\.\PhysicalDrive{index}";
             string model = (drive["Model"]?.ToString() ?? $"USB Drive {index}").Trim();
-            long size = Convert.ToInt64(drive["Size"] ?? 0L);
 
             list.Add(new UsbDiskInfo(
                 DeviceId: deviceId,
@@ -297,18 +366,16 @@ public sealed class WindowsUsbDiskService : IUsbDiskService
         return list;
     }
 
-    private static List<SafeFileHandle> LockAndDismountVolumes(string[] driveLetters, Action<string>? logger)
+    private static List<SafeFileHandle> LockAndDismountAllDiskVolumes(
+        int diskNumber,
+        string[] driveLetters,
+        Action<string>? logger)
     {
         var handles = new List<SafeFileHandle>();
-        foreach (string rawLetter in driveLetters)
-        {
-            string letter = rawLetter.TrimEnd('\\', '/');
-            if (letter.Length != 2 || letter[1] != ':')
-            {
-                continue;
-            }
+        var volumePaths = GetAllVolumeDevicePathsForDisk(diskNumber, driveLetters);
 
-            string volumePath = $@"\\.\{letter}";
+        foreach (string volumePath in volumePaths)
+        {
             SafeFileHandle volHandle = CreateFileW(
                 volumePath,
                 GenericRead | GenericWrite,
@@ -323,7 +390,7 @@ public sealed class WindowsUsbDiskService : IUsbDiskService
                 SendIoctl(volHandle, FsctlLockVolume);
                 SendIoctl(volHandle, FsctlDismountVolume);
                 handles.Add(volHandle);
-                logger?.Invoke($"Volume {letter} bloccato e smontato.");
+                logger?.Invoke($"Volume smontato: {volumePath}");
             }
             else
             {
@@ -333,10 +400,30 @@ public sealed class WindowsUsbDiskService : IUsbDiskService
         return handles;
     }
 
+    private static long? TryGetExactDiskLengthBytes(SafeFileHandle diskHandle)
+    {
+        IntPtr outBuf = Marshal.AllocHGlobal(sizeof(long));
+        try
+        {
+            if (DeviceIoControl(diskHandle, IoctlDiskGetLengthInfo, IntPtr.Zero, 0, outBuf, sizeof(long), out uint returned, IntPtr.Zero) &&
+                returned >= sizeof(long))
+            {
+                long len = Marshal.ReadInt64(outBuf);
+                if (len > 0)
+                {
+                    return len;
+                }
+            }
+            return null;
+        }
+        finally
+        {
+            Marshal.FreeHGlobal(outBuf);
+        }
+    }
+
     private static async Task<string> FormatUsbAsGptFat32PowerShellAsync(int diskNumber, CancellationToken cancellationToken)
     {
-        // FAT32 nativo Windows supporta partizioni fino a 32 GB tramite Format-Volume;
-        // per chiavette >32 GB creiamo una partizione primaria da 32 GB per massima compatibilità EFI Mac Intel.
         string psScript =
             $"$ErrorActionPreference = 'Stop'; " +
             $"$d = Get-Disk -Number {diskNumber}; " +
@@ -439,4 +526,7 @@ public sealed class WindowsUsbDiskService : IUsbDiskService
         uint nOutBufferSize,
         out uint lpBytesReturned,
         IntPtr lpOverlapped);
+
+    [DllImport("kernel32.dll", SetLastError = true)]
+    private static extern bool FlushFileBuffers(SafeFileHandle hFile);
 }

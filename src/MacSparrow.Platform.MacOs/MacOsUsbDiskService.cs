@@ -98,6 +98,10 @@ public sealed partial class MacOsUsbDiskService : IUsbDiskService
             string mediaName = infoDict.GetValueOrDefault("MediaName") ?? $"External USB ({bsdName})";
             string busProtocol = infoDict.GetValueOrDefault("BusProtocol") ?? "USB";
             long totalSize = long.TryParse(infoDict.GetValueOrDefault("TotalSize"), out long sz) ? sz : 0;
+            if (totalSize < 1_000_000_000L)
+            {
+                continue;
+            }
             string content = infoDict.GetValueOrDefault("Content") ?? "GPT";
 
             results.Add(new UsbDiskInfo(
@@ -135,11 +139,11 @@ public sealed partial class MacOsUsbDiskService : IUsbDiskService
         await RunCommandCaptureAsync("/usr/sbin/diskutil", ["unmountDisk", "force", $"/dev/{bsdDisk}"], cancellationToken);
 
         using var openedImage = DiskImageReader.Open(sourceImagePath);
-        await using var rawStream = new FileStream(rawDevice, FileMode.Open, FileAccess.ReadWrite, FileShare.None, 1024 * 1024);
+        using var rawHandle = File.OpenHandle(rawDevice, FileMode.Open, FileAccess.ReadWrite, FileShare.None);
 
-        await RawUsbImageWriter.WriteImageToPhysicalStreamAsync(
+        await RawUsbImageWriter.WriteImageToPhysicalHandleAsync(
             openedImage,
-            rawStream,
+            rawHandle,
             targetUsb.SizeBytes,
             volumeLabel,
             progress,

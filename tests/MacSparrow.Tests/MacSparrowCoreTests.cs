@@ -203,4 +203,95 @@ public class MacSparrowCoreTests
             Directory.Delete(tempDir, recursive: true);
         }
     }
+
+    [Fact]
+    public async Task SinglePartitionAppleGptDmg_IsConvertedToStandardDualPartitionEspPlusHfsWithStrict4KAlignment()
+    {
+        string tempDir = Path.Combine(Path.GetTempPath(), "MacSparrowDualGpt_" + Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(tempDir);
+
+        try
+        {
+            // Simula la struttura reale di BaseSystem.dmg di Apple Recovery:
+            // un disco GPT da 2 MiB con una sola partizione Apple_HFS (senza EFI System Partition)
+            const int sourceDiskBytes = 2 * 1024 * 1024;
+            const int hfsPayloadBytes = 64 * 1024;
+            byte[] sourceGptDisk = new byte[sourceDiskBytes];
+
+            var (srcPrimary, srcSecondary) = GptDiskBuilder.CreateSingleApplePartitionGpt(
+                sourceDiskBytes,
+                hfsPayloadBytes,
+                GptDiskBuilder.AppleHfsPlusTypeGuid,
+                "disk image");
+
+            srcPrimary.CopyTo(sourceGptDisk.AsSpan(0));
+            // Inserisce magic HFS+ "H+" (0x482B) dentro la partizione sorgente (FirstLBA = 2048)
+            int srcHfsOffset = (2048 * 512) + 1024;
+            sourceGptDisk[srcHfsOffset] = 0x48;
+            sourceGptDisk[srcHfsOffset + 1] = 0x2B;
+            srcSecondary.CopyTo(sourceGptDisk.AsSpan(sourceDiskBytes - srcSecondary.Length));
+
+            string srcPath = Path.Combine(tempDir, "Simulated_Apple_BaseSystem.dmg");
+            await File.WriteAllBytesAsync(srcPath, sourceGptDisk);
+
+            // Simula una chiavetta USB da 260 MiB (>= 201 MiB + payload, così attiva la ESP FAT32 da 200 MiB)
+            string virtualUsbPath = Path.Combine(tempDir, "VirtualUsb300M.raw");
+            const long usbBytes = 260L * 1024L * 1024L;
+            using (var initFs = new FileStream(virtualUsbPath, FileMode.Create, FileAccess.ReadWrite))
+            {
+                initFs.SetLength(usbBytes);
+            }
+
+            using (var opened = DiskImageReader.Open(srcPath))
+            using (var usbHandle = File.OpenHandle(virtualUsbPath, FileMode.Open, FileAccess.ReadWrite, FileShare.None))
+            {
+                Assert.Equal(DetectedImagePayloadLayout.CompleteGptDisk, opened.Layout);
+                await RawUsbImageWriter.WriteImageToPhysicalHandleAsync(
+                    opened,
+                    usbHandle,
+                    usbBytes,
+                    "macOS Base System");
+            }
+
+            await using var verifyFs = File.OpenRead(virtualUsbPath);
+            byte[] first34 = new byte[34 * 512];
+            await verifyFs.ReadExactlyAsync(first34);
+
+            var partitions = GptDiskBuilder.ParseGptPartitions(first34);
+            Assert.Equal(2, partitions.Count);
+
+            // Partizione 0: EFI System Partition (200 MiB FAT32 a LBA 2048..411647)
+            Assert.Equal(GptDiskBuilder.EfiSystemPartitionTypeGuid, partitions[0].TypeGuid);
+            Assert.Equal(2048UL, partitions[0].FirstLba);
+            Assert.Equal(411647UL, partitions[0].LastLba);
+
+            // Verifica Boot Sector FAT32 valido a LBA 2048
+            verifyFs.Position = 2048L * 512L;
+            byte[] espBootSector = new byte[512];
+            await verifyFs.ReadExactlyAsync(espBootSector);
+            Assert.Equal("FAT32   ", System.Text.Encoding.ASCII.GetString(espBootSector, 82, 8));
+            Assert.Equal(0x55, espBootSector[510]);
+            Assert.Equal(0xAA, espBootSector[511]);
+
+            // Partizione 1: Apple_HFS a LBA 411648 con magic HFS+ "H+" preservato
+            Assert.Equal(GptDiskBuilder.AppleHfsPlusTypeGuid, partitions[1].TypeGuid);
+            Assert.Equal(411648UL, partitions[1].FirstLba);
+
+            verifyFs.Position = (411648L * 512L) + 1024L;
+            byte[] hfsMagic = new byte[2];
+            await verifyFs.ReadExactlyAsync(hfsMagic);
+            Assert.Equal(0x48, hfsMagic[0]);
+            Assert.Equal(0x2B, hfsMagic[1]);
+
+            // Verifica Backup GPT Header valido nell'ultimo settore assoluto (usbBytes - 512)
+            verifyFs.Position = usbBytes - 512L;
+            byte[] lastSector = new byte[512];
+            await verifyFs.ReadExactlyAsync(lastSector);
+            Assert.Equal(0x5452415020494645UL, BinaryPrimitives.ReadUInt64LittleEndian(lastSector.AsSpan(0, 8)));
+        }
+        finally
+        {
+            Directory.Delete(tempDir, recursive: true);
+        }
+    }
 }

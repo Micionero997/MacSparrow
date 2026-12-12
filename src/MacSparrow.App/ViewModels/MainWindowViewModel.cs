@@ -19,12 +19,12 @@ public sealed partial class MainWindowViewModel : ObservableObject
     public ObservableCollection<CreationModeOption> CreationModes { get; } =
     [
         new(
-            "GPT Nativo Apple HFS+/APFS",
-            "Avviabile con tasto Opzione (⌥ / Alt) su tutti i veri Mac Intel senza TransMac.",
+            "Nativa Mac Intel (ESP EFI + Apple HFS+/APFS)",
+            "Consigliata per tutti i veri Mac Intel: crea partizione EFI + volume Apple avviabile con Opzione (⌥ / Alt).",
             UsbCreationMode.NativeAppleGptRaw),
         new(
-            "Cartella Recovery FAT32",
-            "Formatta in GPT + FAT32 e copia BaseSystem.dmg in \\com.apple.recovery.boot\\.",
+            "Cartella FAT32 (Solo OpenCore / OCLP)",
+            "Copia BaseSystem.dmg in \\com.apple.recovery.boot\\ (richiede OpenCore sulla EFI, non avviabile da solo).",
             UsbCreationMode.Fat32RecoveryFolder)
     ];
 
