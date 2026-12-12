@@ -56,10 +56,13 @@ dotnet run --project src/MacSparrow.App/MacSparrow.App.csproj
 dotnet publish src/MacSparrow.App/MacSparrow.App.csproj -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -p:EnableCompressionInSingleFile=true -o ./publish/win-x64
 ```
 
-### Pubblicazione per Mac Intel (`osx-x64`)
+### Pubblicazione bundle `.app` per Mac Intel (`osx-x64`)
+Su macOS (o Linux/CI):
 ```bash
-dotnet publish src/MacSparrow.App/MacSparrow.App.csproj -c Release -r osx-x64 --self-contained true -o ./publish/osx-x64
+bash ./scripts/package-macos-intel.sh
 ```
+Genera il bundle applicativo completo `publish/osx-x64/MacSparrow.app` (con richiesta automatica dei privilegi di Amministratore all'avvio tramite finestra nativa macOS).
+*(Se compili il bundle da Windows e lo copi su un Mac Intel, esegui una sola volta nel Terminale del Mac: `chmod +x MacSparrow.app/Contents/MacOS/MacSparrow && xattr -cr MacSparrow.app`).*
 
 ---
 

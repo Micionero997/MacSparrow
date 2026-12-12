@@ -1,4 +1,3 @@
-using System.Runtime.InteropServices;
 using MacSparrow.Core.Services;
 using MacSparrow.Platform.MacOs;
 using MacSparrow.Platform.Windows;
@@ -13,12 +12,12 @@ public static class PlatformServiceFactory
 {
     public static IUsbDiskService CreateUsbDiskService()
     {
-        if (RuntimeInformation.IsOSPlatform(OSPlatform.Windows))
+        if (OperatingSystem.IsWindows())
         {
             return new WindowsUsbDiskService();
         }
 
-        if (RuntimeInformation.IsOSPlatform(OSPlatform.OSX))
+        if (OperatingSystem.IsMacOS())
         {
             return new MacOsUsbDiskService();
         }
