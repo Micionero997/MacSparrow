@@ -51,9 +51,9 @@ dotnet test MacSparrow.sln
 dotnet run --project src/MacSparrow.App/MacSparrow.App.csproj
 ```
 
-### Pubblicazione per Windows (x64)
+### Pubblicazione eseguibile singolo portatile per Windows (x64)
 ```powershell
-dotnet publish src/MacSparrow.App/MacSparrow.App.csproj -c Release -r win-x64 --self-contained true -o ./publish/win-x64
+dotnet publish src/MacSparrow.App/MacSparrow.App.csproj -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -p:EnableCompressionInSingleFile=true -o ./publish/win-x64
 ```
 
 ### Pubblicazione per Mac Intel (`osx-x64`)
