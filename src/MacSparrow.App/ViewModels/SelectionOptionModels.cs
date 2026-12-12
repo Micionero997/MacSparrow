@@ -2,14 +2,15 @@ using MacSparrow.Core.Models;
 
 namespace MacSparrow.App.ViewModels;
 
-public sealed record FamilyFilterOption(string Label, MacFamily? Family)
+public sealed record FamilyFilterOption(string Label, MacFamily? Family, int Count)
 {
-    public override string ToString() => Label;
+    public string DisplayWithCount => Family is null ? $"{Label} ({Count})" : Label;
+    public override string ToString() => DisplayWithCount;
 }
 
-public sealed record CreationModeOption(string Label, string Description, UsbCreationMode Mode)
+public sealed record CreationModeOption(string ShortLabel, string Description, UsbCreationMode Mode)
 {
-    public override string ToString() => Label;
+    public override string ToString() => ShortLabel;
 }
 
 public sealed class CompatibleOsItemViewModel
@@ -18,11 +19,14 @@ public sealed class CompatibleOsItemViewModel
     public bool IsRecommendedLatest { get; }
     public bool IsMinimumShipped { get; }
 
-    public string Title => Release.FullDisplayName;
-    public string MetaLine => $"{Release.ReleaseYear}  •  {Release.FileSystem}  •  USB min. {Release.MinimumUsbSizeGb} GB";
-    public string AvailabilityText => Release.OnlineAvailabilityBadge;
+    public string DisplayHeadline => IsRecommendedLatest
+        ? $"{Release.FullDisplayName}  ★ Ultimo ufficiale"
+        : (IsMinimumShipped ? $"{Release.FullDisplayName}  • Originale" : Release.FullDisplayName);
+
+    public string DetailedSubtitle =>
+        $"{Release.ReleaseYear} • {Release.FileSystem} • USB min. {Release.MinimumUsbSizeGb} GB • {Release.OnlineAvailabilityBadge}";
+
     public string Notes => Release.Notes;
-    public bool ShowOriginalBadge => IsMinimumShipped && !IsRecommendedLatest;
 
     public CompatibleOsItemViewModel(MacOsRelease release, bool isRecommendedLatest, bool isMinimumShipped)
     {

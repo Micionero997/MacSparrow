@@ -5,42 +5,134 @@
 
   <Application.Styles>
     <FluentTheme />
-    <Style Selector="Border.card">
-      <Setter Property="Background" Value="#162032" />
-      <Setter Property="BorderBrush" Value="#27354D" />
+
+    <!-- Pannelli principali Cupertino Midnight Studio -->
+    <Style Selector="Border.workspace-panel">
+      <Setter Property="Background" Value="#11192A" />
+      <Setter Property="BorderBrush" Value="#212F4A" />
       <Setter Property="BorderThickness" Value="1" />
       <Setter Property="CornerRadius" Value="12" />
       <Setter Property="Padding" Value="16" />
     </Style>
+
+    <!-- ListBox base -->
     <Style Selector="ListBox">
       <Setter Property="Background" Value="Transparent" />
       <Setter Property="BorderThickness" Value="0" />
+      <Setter Property="Padding" Value="0" />
     </Style>
-    <Style Selector="ListBoxItem">
-      <Setter Property="Padding" Value="8" />
+
+    <!-- Sidebar Family Navigation Pills -->
+    <Style Selector="ListBox.sidebar-nav ListBoxItem">
+      <Setter Property="Padding" Value="12,8" />
       <Setter Property="Margin" Value="0,0,0,6" />
       <Setter Property="CornerRadius" Value="8" />
-      <Setter Property="Background" Value="#1B283D" />
+      <Setter Property="Background" Value="#151F33" />
+      <Setter Property="Foreground" Value="#CBD5E1" />
     </Style>
-    <Style Selector="ListBoxItem:selected /template/ ContentPresenter">
+    <Style Selector="ListBox.sidebar-nav ListBoxItem:pointerover /template/ ContentPresenter">
+      <Setter Property="Background" Value="#1E2C47" />
+    </Style>
+    <Style Selector="ListBox.sidebar-nav ListBoxItem:selected /template/ ContentPresenter">
       <Setter Property="Background" Value="#2563EB" />
+      <Setter Property="Foreground" Value="#FFFFFF" />
     </Style>
-    <Style Selector="Button.primary">
+
+    <!-- Mac Model Cards (Step 1) -->
+    <Style Selector="ListBox.model-list ListBoxItem">
+      <Setter Property="Padding" Value="12,10" />
+      <Setter Property="Margin" Value="0,0,0,8" />
+      <Setter Property="CornerRadius" Value="8" />
+      <Setter Property="Background" Value="#1C2940" />
+      <Setter Property="BorderBrush" Value="#2E4061" />
+      <Setter Property="BorderThickness" Value="1" />
+    </Style>
+    <Style Selector="ListBox.model-list ListBoxItem:pointerover /template/ ContentPresenter">
+      <Setter Property="Background" Value="#22324F" />
+      <Setter Property="BorderBrush" Value="#3B537D" />
+    </Style>
+    <Style Selector="ListBox.model-list ListBoxItem:selected /template/ ContentPresenter">
+      <Setter Property="Background" Value="#1E40AF" />
+      <Setter Property="BorderBrush" Value="#60A5FA" />
+      <Setter Property="BorderThickness" Value="1" />
+    </Style>
+
+    <!-- macOS Compatible Release Cards (Step 2) -->
+    <Style Selector="ListBox.os-list ListBoxItem">
+      <Setter Property="Padding" Value="14,12" />
+      <Setter Property="Margin" Value="0,0,0,8" />
+      <Setter Property="CornerRadius" Value="12" />
+      <Setter Property="Background" Value="#1A263D" />
+      <Setter Property="BorderBrush" Value="#2B3D5C" />
+      <Setter Property="BorderThickness" Value="1" />
+    </Style>
+    <Style Selector="ListBox.os-list ListBoxItem:pointerover /template/ ContentPresenter">
+      <Setter Property="Background" Value="#20304D" />
+      <Setter Property="BorderBrush" Value="#3A527A" />
+    </Style>
+    <Style Selector="ListBox.os-list ListBoxItem:selected /template/ ContentPresenter">
+      <Setter Property="Background" Value="#17348A" />
+      <Setter Property="BorderBrush" Value="#38BDF8" />
+      <Setter Property="BorderThickness" Value="1.5" />
+    </Style>
+
+    <!-- Segmented Control Buttons -->
+    <Style Selector="Button.seg-btn">
+      <Setter Property="Background" Value="Transparent" />
+      <Setter Property="Foreground" Value="#94A3B8" />
+      <Setter Property="FontSize" Value="12" />
+      <Setter Property="FontWeight" Value="Medium" />
+      <Setter Property="CornerRadius" Value="6" />
+      <Setter Property="Padding" Value="10,7" />
+      <Setter Property="BorderThickness" Value="0" />
+      <Setter Property="HorizontalAlignment" Value="Stretch" />
+      <Setter Property="HorizontalContentAlignment" Value="Center" />
+    </Style>
+    <Style Selector="Button.seg-btn:pointerover /template/ ContentPresenter">
+      <Setter Property="Background" Value="#152036" />
+      <Setter Property="Foreground" Value="#E2E8F0" />
+    </Style>
+    <Style Selector="Button.seg-btn.active">
       <Setter Property="Background" Value="#2563EB" />
       <Setter Property="Foreground" Value="#FFFFFF" />
       <Setter Property="FontWeight" Value="SemiBold" />
-      <Setter Property="CornerRadius" Value="8" />
-      <Setter Property="Padding" Value="16,11" />
     </Style>
-    <Style Selector="Button.primary:pointerover /template/ ContentPresenter">
+    <Style Selector="Button.seg-btn.active:pointerover /template/ ContentPresenter">
       <Setter Property="Background" Value="#3B82F6" />
       <Setter Property="Foreground" Value="#FFFFFF" />
     </Style>
-    <Style Selector="Button.secondary">
-      <Setter Property="Background" Value="#24334C" />
-      <Setter Property="Foreground" Value="#E2E8F0" />
+
+    <!-- Primary Create USB Dock CTA Button -->
+    <Style Selector="Button.cta-dock">
+      <Setter Property="Background" Value="#2563EB" />
+      <Setter Property="Foreground" Value="#FFFFFF" />
+      <Setter Property="FontWeight" Value="Bold" />
+      <Setter Property="FontSize" Value="14.5" />
+      <Setter Property="CornerRadius" Value="12" />
+      <Setter Property="Padding" Value="24,14" />
+    </Style>
+    <Style Selector="Button.cta-dock:pointerover /template/ ContentPresenter">
+      <Setter Property="Background" Value="#3B82F6" />
+      <Setter Property="Foreground" Value="#FFFFFF" />
+    </Style>
+    <Style Selector="Button.cta-dock:disabled /template/ ContentPresenter">
+      <Setter Property="Background" Value="#1E293B" />
+      <Setter Property="Foreground" Value="#64748B" />
+    </Style>
+
+    <!-- Subtle Action Button -->
+    <Style Selector="Button.ghost-btn">
+      <Setter Property="Background" Value="#17233A" />
+      <Setter Property="BorderBrush" Value="#2D3F61" />
+      <Setter Property="BorderThickness" Value="1" />
+      <Setter Property="Foreground" Value="#CBD5E1" />
       <Setter Property="CornerRadius" Value="8" />
-      <Setter Property="Padding" Value="12,8" />
+      <Setter Property="Padding" Value="10,7" />
+      <Setter Property="FontSize" Value="11.5" />
+    </Style>
+    <Style Selector="Button.ghost-btn:pointerover /template/ ContentPresenter">
+      <Setter Property="Background" Value="#213252" />
+      <Setter Property="Foreground" Value="#FFFFFF" />
     </Style>
   </Application.Styles>
 </Application>

@@ -16,6 +16,8 @@ public sealed record IntelMacModel(
 {
     public string IdentifiersSummary => string.Join(", ", ModelIdentifiers);
 
+    public string CompactMetaLine => $"{IdentifiersSummary} • {Year} • {CpuArchitecture}";
+
     public string FamilyDisplayName => Family switch
     {
         MacFamily.MacBook => "MacBook",

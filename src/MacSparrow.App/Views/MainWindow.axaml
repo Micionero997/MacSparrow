@@ -4,300 +4,462 @@
         xmlns:models="using:MacSparrow.Core.Models"
         x:Class="MacSparrow.App.Views.MainWindow"
         x:DataType="vm:MainWindowViewModel"
-        Title="MacSparrow — Creatore USB d'Installazione per Mac Intel"
-        Width="1260"
-        Height="820"
-        MinWidth="1040"
-        MinHeight="700"
+        Title="MacSparrow — Utility Installazione USB per Mac Intel"
+        Width="1220"
+        Height="780"
+        MinWidth="1020"
+        MinHeight="640"
         WindowStartupLocation="CenterScreen"
-        Background="#0B1120">
+        Background="#0A0F1C">
 
-  <Grid RowDefinitions="Auto,*,Auto" Margin="20">
+  <!-- Root Layout: [Row 0: Main Workspace (Sidebar + Split Columns)] + [Row 1: Always-Visible Pinned Bottom USB Dock] -->
+  <Grid RowDefinitions="*,Auto">
 
-    <!-- ==================== HEADER BAR ==================== -->
-    <Border Grid.Row="0" Classes="card" Padding="18,14" Margin="0,0,0,14">
-      <Grid ColumnDefinitions="*,Auto">
-        <StackPanel Orientation="Horizontal" Spacing="14" VerticalAlignment="Center">
-          <Border Width="42" Height="42" CornerRadius="10" Background="#2563EB">
-            <TextBlock Text="" FontSize="22" FontWeight="Bold" Foreground="White"
-                       HorizontalAlignment="Center" VerticalAlignment="Center" />
-          </Border>
-          <StackPanel VerticalAlignment="Center" Spacing="2">
-            <StackPanel Orientation="Horizontal" Spacing="10">
-              <TextBlock Text="MacSparrow" FontSize="20" FontWeight="Bold" Foreground="#F8FAFC" />
-              <Border Background="#1E3A8A" CornerRadius="6" Padding="8,2" VerticalAlignment="Center">
-                <TextBlock Text="Intel Mac Edition (2006–2020)" FontSize="11" FontWeight="SemiBold" Foreground="#93C5FD" />
-              </Border>
+    <!-- ==================== ROW 0: SIDEBAR + 2-COLUMN SPLIT WORKSPACE ==================== -->
+    <Grid Grid.Row="0" ColumnDefinitions="252,*">
+
+      <!-- LEFT SIDEBAR (Cupertino Midnight Studio) -->
+      <Border Grid.Column="0"
+              Background="#0E1525"
+              BorderBrush="#1D2940"
+              BorderThickness="0,0,1,0"
+              Padding="18,20,18,16">
+        <Grid RowDefinitions="Auto,Auto,Auto,*,Auto">
+
+          <!-- Brand Header -->
+          <StackPanel Grid.Row="0" Orientation="Horizontal" Spacing="10" Margin="0,0,0,14">
+            <Border Width="36" Height="36" CornerRadius="8" Background="#2563EB">
+              <Viewbox Width="20" Height="20" HorizontalAlignment="Center" VerticalAlignment="Center">
+                <Canvas Width="24" Height="24">
+                  <Path Data="M 5,4 L 19,4 A 2,2 0 0 1 21,6 L 21,14 A 2,2 0 0 1 19,16 L 5,16 A 2,2 0 0 1 3,14 L 3,6 A 2,2 0 0 1 5,4 Z"
+                        Stroke="#FFFFFF" StrokeThickness="2" />
+                  <Path Data="M 2,20 L 22,20"
+                        Stroke="#FFFFFF" StrokeThickness="2" StrokeLineCap="Round" />
+                </Canvas>
+              </Viewbox>
+            </Border>
+            <StackPanel VerticalAlignment="Center" Spacing="1">
+              <TextBlock Text="MacSparrow" FontSize="16" FontWeight="Bold" Foreground="#F8FAFC" />
+              <TextBlock Text="Intel Edition • v1.1" FontSize="11" FontWeight="Medium" Foreground="#93C5FD" />
             </StackPanel>
-            <TextBlock Text="Crea chiavette USB d'installazione macOS filtrando automaticamente i sistemi compatibili con il tuo Mac Intel"
-                       FontSize="12.5" Foreground="#94A3B8" />
-          </StackPanel>
-        </StackPanel>
-
-        <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="10" VerticalAlignment="Center" Margin="16,0,0,0">
-          <Border Background="#1E293B" BorderBrush="#334155" BorderThickness="1" CornerRadius="8" Padding="10,6">
-            <StackPanel Spacing="1">
-              <TextBlock Text="{Binding PlatformDisplay}" FontSize="11" FontWeight="SemiBold" Foreground="#CBD5E1" />
-              <TextBlock Text="{Binding AdminBadgeText}" FontSize="11" Foreground="#38BDF8" />
-            </StackPanel>
-          </Border>
-
-          <Button Classes="secondary"
-                  Content="Riavvia come Amministratore"
-                  Command="{Binding RestartAsAdministratorCommand}"
-                  IsVisible="{Binding ShowElevateButton}" />
-        </StackPanel>
-      </Grid>
-    </Border>
-
-    <!-- ==================== 3-STEP MAIN WORKSPACE ==================== -->
-    <Grid Grid.Row="1" ColumnDefinitions="1.15*,14,1.15*,14,1.1*">
-
-      <!-- PASSO 1: SELEZIONE MODELLO MAC INTEL -->
-      <Border Grid.Column="0" Classes="card">
-        <Grid RowDefinitions="Auto,Auto,Auto,*">
-          <StackPanel Spacing="2" Margin="0,0,0,10">
-            <TextBlock Text="1. Seleziona il Modello Mac Intel" FontSize="15" FontWeight="Bold" Foreground="#F8FAFC" />
-            <TextBlock Text="Filtra per famiglia, anno o identificatore (es. MacBookPro11,1)" FontSize="12" Foreground="#94A3B8" />
           </StackPanel>
 
-          <ComboBox Grid.Row="1"
-                    Margin="0,0,0,10"
-                    ItemsSource="{Binding FamilyFilters}"
-                    SelectedItem="{Binding SelectedFamilyFilter}"
-                    HorizontalAlignment="Stretch" />
-
-          <TextBox Grid.Row="2"
-                   Margin="0,0,0,10"
-                   Text="{Binding SearchQuery}"
-                   Watermark="Cerca MacBook Pro 2015, iMac19,1, MacPro5,1, T2..." />
-
-          <ListBox Grid.Row="3"
-                   ItemsSource="{Binding FilteredMacModels}"
-                   SelectedItem="{Binding SelectedMacModel}">
-            <ListBox.ItemTemplate>
-              <DataTemplate x:DataType="models:IntelMacModel">
-                <StackPanel Spacing="3">
-                  <Grid ColumnDefinitions="*,Auto">
-                    <TextBlock Text="{Binding DisplayName}" FontWeight="SemiBold" FontSize="13"
-                               Foreground="#F8FAFC" TextWrapping="Wrap" Margin="0,0,8,0" />
-                    <Border Grid.Column="1" Background="#0F172A" CornerRadius="5" Padding="6,2" VerticalAlignment="Top">
-                      <TextBlock Text="{Binding Year}" FontSize="11" FontWeight="Bold" Foreground="#93C5FD" />
-                    </Border>
-                  </Grid>
-                  <TextBlock Text="{Binding IdentifiersSummary}" FontSize="11.5" Foreground="#CBD5E1" FontWeight="Medium" />
-                  <TextBlock Text="{Binding CpuArchitecture}" FontSize="11" Foreground="#94A3B8" TextTrimming="CharacterEllipsis" />
-                </StackPanel>
-              </DataTemplate>
-            </ListBox.ItemTemplate>
-          </ListBox>
-        </Grid>
-      </Border>
-
-      <!-- PASSO 2: SISTEMI MACOS COMPATIBILI -->
-      <Border Grid.Column="2" Classes="card">
-        <Grid RowDefinitions="Auto,Auto,*">
-          <StackPanel Spacing="2" Margin="0,0,0,10">
-            <TextBlock Text="2. Scegli il Sistema macOS Compatibile" FontSize="15" FontWeight="Bold" Foreground="#F8FAFC" />
-            <TextBlock Text="{Binding CompatibleCountSummary}" FontSize="12" Foreground="#38BDF8" />
-          </StackPanel>
-
-          <!-- Note hardware specifiche (es. Chip T2, GPU Metal MacPro5,1, CPU 32-bit) -->
+          <!-- Always-On Admin Active Pill -->
           <Border Grid.Row="1"
-                  Margin="0,0,0,10"
-                  IsVisible="{Binding HasHardwareNotes}"
-                  Background="#2D210F"
-                  BorderBrush="#B45309"
+                  Background="#0B2E26"
+                  BorderBrush="#10B981"
                   BorderThickness="1"
                   CornerRadius="8"
-                  Padding="10,8">
-            <TextBlock Text="{Binding SelectedMacHardwareNotes}"
-                       FontSize="11.5"
-                       Foreground="#FCD34D"
-                       TextWrapping="Wrap" />
+                  Padding="10,7"
+                  Margin="0,0,0,16">
+            <Grid ColumnDefinitions="Auto,*,Auto">
+              <Viewbox Width="18" Height="18" VerticalAlignment="Center" Margin="0,0,8,0">
+                <Canvas Width="24" Height="24">
+                  <Path Data="M 12,22 C 12,22 20,18 20,12 L 20,5 L 12,2 L 4,5 L 4,12 C 4,18 12,22 12,22 Z"
+                        Stroke="#34D399" StrokeThickness="2" StrokeJoin="Round" />
+                  <Path Data="M 9,12 L 11,14 L 15,10"
+                        Stroke="#34D399" StrokeThickness="2" StrokeLineCap="Round" StrokeJoin="Round" />
+                </Canvas>
+              </Viewbox>
+              <TextBlock Grid.Column="1"
+                         Text="{Binding AdminBadgeText}"
+                         FontSize="11.5"
+                         FontWeight="SemiBold"
+                         Foreground="#6EE7B7"
+                         VerticalAlignment="Center" />
+              <Button Grid.Column="2"
+                      Classes="ghost-btn"
+                      Padding="6,3"
+                      Content="Eleva"
+                      IsVisible="{Binding ShowElevateButton}"
+                      Command="{Binding RestartAsAdministratorCommand}" />
+            </Grid>
           </Border>
 
-          <ListBox Grid.Row="2"
-                   ItemsSource="{Binding CompatibleSystems}"
-                   SelectedItem="{Binding SelectedCompatibleSystem}">
+          <!-- Section Header -->
+          <TextBlock Grid.Row="2"
+                     Text="FAMIGLIE MAC INTEL"
+                     FontSize="10.5"
+                     FontWeight="Bold"
+                     Foreground="#64748B"
+                     Margin="2,0,0,8" />
+
+          <!-- Family Filter Navigation Pills -->
+          <ListBox Grid.Row="3"
+                   Classes="sidebar-nav"
+                   ItemsSource="{Binding FamilyFilters}"
+                   SelectedItem="{Binding SelectedFamilyFilter}">
             <ListBox.ItemTemplate>
-              <DataTemplate x:DataType="vm:CompatibleOsItemViewModel">
-                <StackPanel Spacing="4">
-                  <Grid ColumnDefinitions="*,Auto">
-                    <TextBlock Text="{Binding Title}" FontSize="13.5" FontWeight="Bold"
-                               Foreground="#F8FAFC" TextWrapping="Wrap" Margin="0,0,6,0" />
-                    <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="4">
-                      <Border IsVisible="{Binding IsRecommendedLatest}"
-                              Background="#065F46" CornerRadius="5" Padding="6,2">
-                        <TextBlock Text="Ultimo ufficiale" FontSize="10.5" FontWeight="SemiBold" Foreground="#6EE7B7" />
-                      </Border>
-                      <Border IsVisible="{Binding ShowOriginalBadge}"
-                              Background="#1E293B" CornerRadius="5" Padding="6,2">
-                        <TextBlock Text="Originale" FontSize="10.5" Foreground="#CBD5E1" />
-                      </Border>
-                    </StackPanel>
-                  </Grid>
-
-                  <StackPanel Orientation="Horizontal" Spacing="8">
-                    <TextBlock Text="{Binding MetaLine}" FontSize="11.5" Foreground="#CBD5E1" />
-                  </StackPanel>
-
-                  <TextBlock Text="{Binding AvailabilityText}" FontSize="11" FontWeight="SemiBold" Foreground="#93C5FD" />
-                  <TextBlock Text="{Binding Notes}" FontSize="11" Foreground="#94A3B8" TextWrapping="Wrap" />
-                </StackPanel>
+              <DataTemplate x:DataType="vm:FamilyFilterOption">
+                <TextBlock Text="{Binding DisplayWithCount}" FontSize="12" FontWeight="Medium" />
               </DataTemplate>
             </ListBox.ItemTemplate>
           </ListBox>
+
+          <!-- Live Selection Summary Card + Log Toggle -->
+          <StackPanel Grid.Row="4" Spacing="8" Margin="0,10,0,0">
+            <Border Background="#131D31"
+                    BorderBrush="#253858"
+                    BorderThickness="1"
+                    CornerRadius="12"
+                    Padding="12">
+              <StackPanel Spacing="4">
+                <TextBlock Text="RIEPILOGO SCELTA" FontSize="10" FontWeight="Bold" Foreground="#60A5FA" />
+                <TextBlock Text="{Binding SelectedMacSummary}"
+                           FontSize="12"
+                           FontWeight="SemiBold"
+                           Foreground="#F8FAFC"
+                           TextTrimming="CharacterEllipsis" />
+                <TextBlock Text="{Binding SelectedOsSummary}"
+                           FontSize="11.5"
+                           FontWeight="Medium"
+                           Foreground="#6EE7B7"
+                           TextTrimming="CharacterEllipsis" />
+                <TextBlock Text="{Binding SelectedSourceSummary}"
+                           FontSize="11"
+                           Foreground="#94A3B8"
+                           TextTrimming="CharacterEllipsis" />
+              </StackPanel>
+            </Border>
+
+            <Button Classes="ghost-btn"
+                    HorizontalAlignment="Stretch"
+                    HorizontalContentAlignment="Center"
+                    Content="{Binding ToggleLogButtonText}"
+                    Command="{Binding ToggleLogDrawerCommand}" />
+          </StackPanel>
+
         </Grid>
       </Border>
 
-      <!-- PASSO 3: SORGENTE & SCRITTURA USB -->
-      <Border Grid.Column="4" Classes="card">
-        <ScrollViewer>
-          <StackPanel Spacing="14">
-            <StackPanel Spacing="2">
-              <TextBlock Text="3. Sorgente e Unità USB" FontSize="15" FontWeight="Bold" Foreground="#F8FAFC" />
-              <TextBlock Text="Configura il metodo di download e seleziona la chiavetta USB" FontSize="12" Foreground="#94A3B8" />
-            </StackPanel>
+      <!-- CENTER 2-COLUMN SPLIT WORKSPACE -->
+      <Grid Grid.Column="1" ColumnDefinitions="*,18,*" Margin="20,20,20,16">
 
-            <!-- Sorgente Installer -->
-            <Border Background="#111927" BorderBrush="#24324A" BorderThickness="1" CornerRadius="8" Padding="12">
-              <StackPanel Spacing="8">
-                <TextBlock Text="Sorgente Immagine macOS" FontSize="12.5" FontWeight="SemiBold" Foreground="#E2E8F0" />
+        <!-- COLUMN 1: 1. MODELLO MAC INTEL -->
+        <Border Grid.Column="0" Classes="workspace-panel">
+          <Grid RowDefinitions="Auto,Auto,*">
+            <TextBlock Grid.Row="0"
+                       Text="1. Modello Mac Intel"
+                       FontSize="15"
+                       FontWeight="Bold"
+                       Foreground="#F8FAFC"
+                       Margin="0,0,0,12" />
 
-                <RadioButton GroupName="SourceGroup"
-                             IsChecked="{Binding UseAppleOnlineDownload}"
-                             IsEnabled="{Binding OnlineSourceAvailableForSelectedOs}"
-                             Content="Download diretto dai server Apple (Recovery)" />
-
-                <RadioButton GroupName="SourceGroup"
-                             IsChecked="{Binding UseLocalDiskImage}"
-                             Content="Usa file immagine locale (.dmg, .iso, .raw, .img)" />
-
-                <Grid ColumnDefinitions="*,Auto" IsVisible="{Binding UseLocalDiskImage}">
-                  <TextBox Text="{Binding LocalImagePath}"
-                           Margin="0,0,8,0"
-                           Watermark="Percorso file .dmg / .iso / .raw..." />
-                  <Button Grid.Column="1"
-                          Classes="secondary"
-                          Content="Sfoglia..."
-                          Command="{Binding BrowseLocalImageCommand}" />
-                </Grid>
-              </StackPanel>
+            <!-- Search Bar with Vector Magnifier -->
+            <Border Grid.Row="1"
+                    Background="#0B111E"
+                    BorderBrush="#2A3B5C"
+                    BorderThickness="1"
+                    CornerRadius="8"
+                    Padding="10,3"
+                    Margin="0,0,0,12">
+              <Grid ColumnDefinitions="Auto,*">
+                <Viewbox Width="16" Height="16" VerticalAlignment="Center" Margin="0,0,8,0">
+                  <Canvas Width="24" Height="24">
+                    <Ellipse Canvas.Left="4" Canvas.Top="4" Width="14" Height="14"
+                             Stroke="#94A3B8" StrokeThickness="2" />
+                    <Path Data="M 20,20 L 16.5,16.5"
+                          Stroke="#94A3B8" StrokeThickness="2" StrokeLineCap="Round" />
+                  </Canvas>
+                </Viewbox>
+                <TextBox Grid.Column="1"
+                         Text="{Binding SearchQuery}"
+                         Background="Transparent"
+                         BorderThickness="0"
+                         FontSize="12"
+                         Watermark="Cerca MacBookPro16,1, iMac 2020, T2..." />
+              </Grid>
             </Border>
 
-            <!-- Modalità di Creazione USB -->
-            <Border Background="#111927" BorderBrush="#24324A" BorderThickness="1" CornerRadius="8" Padding="12">
-              <StackPanel Spacing="6">
-                <TextBlock Text="Schema Partizione e Avvio USB" FontSize="12.5" FontWeight="SemiBold" Foreground="#E2E8F0" />
-                <ComboBox ItemsSource="{Binding CreationModes}"
-                          SelectedItem="{Binding SelectedCreationMode}"
-                          HorizontalAlignment="Stretch" />
-                <TextBlock Text="{Binding SelectedCreationMode.Description}"
+            <!-- Scrollable Mac Intel Models List -->
+            <ListBox Grid.Row="2"
+                     Classes="model-list"
+                     ItemsSource="{Binding FilteredMacModels}"
+                     SelectedItem="{Binding SelectedMacModel}">
+              <ListBox.ItemTemplate>
+                <DataTemplate x:DataType="models:IntelMacModel">
+                  <StackPanel Spacing="4">
+                    <TextBlock Text="{Binding DisplayName}"
+                               FontSize="13"
+                               FontWeight="SemiBold"
+                               Foreground="#F7FAFC"
+                               TextWrapping="Wrap" />
+                    <TextBlock Text="{Binding CompactMetaLine}"
+                               FontSize="11"
+                               FontWeight="Medium"
+                               Foreground="#94A3B8"
+                               TextTrimming="CharacterEllipsis" />
+                  </StackPanel>
+                </DataTemplate>
+              </ListBox.ItemTemplate>
+            </ListBox>
+          </Grid>
+        </Border>
+
+        <!-- COLUMN 2: 2. SISTEMI MACOS COMPATIBILI & SORGENTE -->
+        <Border Grid.Column="2" Classes="workspace-panel">
+          <Grid RowDefinitions="Auto,Auto,Auto,Auto,*">
+
+            <!-- Header + Official Filter Badge -->
+            <Grid Grid.Row="0" ColumnDefinitions="*,Auto" Margin="0,0,0,12">
+              <TextBlock Text="{Binding CompatibleHeaderTitle}"
+                         FontSize="15"
+                         FontWeight="Bold"
+                         Foreground="#F8FAFC"
+                         VerticalAlignment="Center" />
+              <Border Grid.Column="1"
+                      Background="#0A5940"
+                      CornerRadius="8"
+                      Padding="10,4"
+                      VerticalAlignment="Center">
+                <TextBlock Text="Filtro Ufficiale Apple"
                            FontSize="11"
-                           Foreground="#94A3B8"
-                           TextWrapping="Wrap" />
-              </StackPanel>
+                           FontWeight="SemiBold"
+                           Foreground="#6EE8B8" />
+              </Border>
+            </Grid>
+
+            <!-- Segmented Source Switcher -->
+            <Border Grid.Row="1"
+                    Background="#0B111E"
+                    CornerRadius="8"
+                    Padding="4"
+                    Margin="0,0,0,10">
+              <Grid ColumnDefinitions="*,6,*">
+                <Button Grid.Column="0"
+                        Classes="seg-btn"
+                        Classes.active="{Binding UseAppleOnlineDownload}"
+                        IsEnabled="{Binding OnlineSourceAvailableForSelectedOs}"
+                        Content="☁  Download Server Apple"
+                        Command="{Binding SelectOnlineSourceCommand}" />
+                <Button Grid.Column="2"
+                        Classes="seg-btn"
+                        Classes.active="{Binding UseLocalDiskImage}"
+                        Content="💿  File Locale (.dmg / .iso)"
+                        Command="{Binding SelectLocalSourceCommand}" />
+              </Grid>
             </Border>
 
-            <!-- Destinazione USB -->
-            <Border Background="#111927" BorderBrush="#24324A" BorderThickness="1" CornerRadius="8" Padding="12">
-              <StackPanel Spacing="8">
+            <!-- Compact Local Image Picker Row (shown only when File Locale is active) -->
+            <Grid Grid.Row="2"
+                  ColumnDefinitions="*,8,Auto"
+                  IsVisible="{Binding UseLocalDiskImage}"
+                  Margin="0,0,0,10">
+              <TextBox Grid.Column="0"
+                       Text="{Binding LocalImagePath}"
+                       FontSize="12"
+                       Watermark="Seleziona file .dmg, .iso, .raw o .img..." />
+              <Button Grid.Column="2"
+                      Classes="ghost-btn"
+                      Content="Sfoglia..."
+                      Command="{Binding BrowseLocalImageCommand}" />
+            </Grid>
+
+            <!-- Hardware Callout Alert (T2 / Metal GPU / 32-bit EFI) -->
+            <Border Grid.Row="3"
+                    IsVisible="{Binding HasHardwareNotes}"
+                    Background="#2E210E"
+                    BorderBrush="#B45309"
+                    BorderThickness="1"
+                    CornerRadius="8"
+                    Padding="12,8"
+                    Margin="0,0,0,10">
+              <TextBlock Text="{Binding SelectedMacHardwareNotes}"
+                         FontSize="11"
+                         FontWeight="Medium"
+                         Foreground="#FCD34D"
+                         TextWrapping="Wrap" />
+            </Border>
+
+            <!-- Scrollable Compatible macOS Releases List -->
+            <ListBox Grid.Row="4"
+                     Classes="os-list"
+                     ItemsSource="{Binding CompatibleSystems}"
+                     SelectedItem="{Binding SelectedCompatibleSystem}">
+              <ListBox.ItemTemplate>
+                <DataTemplate x:DataType="vm:CompatibleOsItemViewModel">
+                  <StackPanel Spacing="4">
+                    <TextBlock Text="{Binding DisplayHeadline}"
+                               FontSize="14"
+                               FontWeight="Bold"
+                               Foreground="#F7FAFC"
+                               TextWrapping="Wrap" />
+                    <TextBlock Text="{Binding DetailedSubtitle}"
+                               FontSize="11.5"
+                               Foreground="#99ADC9"
+                               TextWrapping="Wrap" />
+                    <TextBlock Text="{Binding Notes}"
+                               FontSize="11"
+                               Foreground="#7C90AD"
+                               TextWrapping="Wrap" />
+                  </StackPanel>
+                </DataTemplate>
+              </ListBox.ItemTemplate>
+            </ListBox>
+
+          </Grid>
+        </Border>
+
+      </Grid>
+    </Grid>
+
+    <!-- ==================== ROW 1: ALWAYS-VISIBLE PINNED BOTTOM USB ACTION DOCK ==================== -->
+    <Border Grid.Row="1"
+            Background="#0F182C"
+            BorderBrush="#3B82F6"
+            BorderThickness="0,1.5,0,0"
+            Padding="22,12">
+      <StackPanel Spacing="10">
+
+        <!-- Collapsible Diagnostic Console & Live Progress Strip -->
+        <StackPanel Spacing="6" IsVisible="{Binding ShowProgressStrip}">
+          <Grid ColumnDefinitions="Auto,*,Auto">
+            <TextBlock Text="{Binding ProgressStage}"
+                       FontSize="12"
+                       FontWeight="Bold"
+                       Foreground="#38BDF8"
+                       Margin="0,0,10,0" />
+            <TextBlock Grid.Column="1"
+                       Text="{Binding ProgressDetail}"
+                       FontSize="12"
+                       Foreground="#E2E8F0"
+                       TextTrimming="CharacterEllipsis"
+                       Margin="0,0,10,0" />
+            <TextBlock Grid.Column="2"
+                       Text="{Binding ProgressPercentage, StringFormat='{}{0:0}%'}"
+                       FontSize="12"
+                       FontWeight="Bold"
+                       Foreground="#93C5FD" />
+          </Grid>
+
+          <ProgressBar Minimum="0"
+                       Maximum="100"
+                       Height="6"
+                       CornerRadius="3"
+                       Value="{Binding ProgressPercentage}" />
+
+          <Border IsVisible="{Binding IsLogExpanded}"
+                  Height="105"
+                  Background="#080D18"
+                  BorderBrush="#1E2D4A"
+                  BorderThickness="1"
+                  CornerRadius="8"
+                  Padding="10,6">
+            <ScrollViewer>
+              <ItemsControl ItemsSource="{Binding LogLines}">
+                <ItemsControl.ItemTemplate>
+                  <DataTemplate>
+                    <TextBlock Text="{Binding}"
+                               FontFamily="Consolas, Menlo, Monospace"
+                               FontSize="11"
+                               Foreground="#94A3B8" />
+                  </DataTemplate>
+                </ItemsControl.ItemTemplate>
+              </ItemsControl>
+            </ScrollViewer>
+          </Border>
+        </StackPanel>
+
+        <!-- Main Pinned USB Controls + Always-Visible Create USB Button -->
+        <Grid ColumnDefinitions="*,Auto">
+
+          <!-- Left Dock Controls: USB Drive Dropdown + Partition Scheme + Confirm Erase -->
+          <WrapPanel Grid.Column="0" Orientation="Horizontal" VerticalAlignment="Center">
+
+            <!-- 3. USB Target Box -->
+            <Border Background="#090E1A"
+                    BorderBrush="#334155"
+                    BorderThickness="1"
+                    CornerRadius="8"
+                    Padding="12,6"
+                    Margin="0,0,12,0">
+              <StackPanel Spacing="2">
                 <Grid ColumnDefinitions="*,Auto">
-                  <TextBlock Text="Chiavetta USB di Destinazione" FontSize="12.5" FontWeight="SemiBold"
-                             Foreground="#E2E8F0" VerticalAlignment="Center" />
+                  <TextBlock Text="3. CHIAVETTA USB DESTINAZIONE"
+                             FontSize="9.5"
+                             FontWeight="Bold"
+                             Foreground="#38BDF8"
+                             VerticalAlignment="Center" />
                   <Button Grid.Column="1"
-                          Classes="secondary"
-                          Content="Aggiorna USB"
+                          Classes="ghost-btn"
+                          Padding="6,1"
+                          Margin="10,0,0,0"
+                          FontSize="10.5"
+                          Content="↻ Aggiorna"
                           Command="{Binding RefreshUsbDrivesCommand}" />
                 </Grid>
-
-                <ComboBox ItemsSource="{Binding UsbDrives}"
+                <ComboBox Width="300"
+                          ItemsSource="{Binding UsbDrives}"
                           SelectedItem="{Binding SelectedUsbDrive}"
-                          HorizontalAlignment="Stretch"
-                          PlaceholderText="Seleziona un'unità USB esterna...">
+                          PlaceholderText="Inserisci USB (8/16 GB+) e premi Aggiorna...">
                   <ComboBox.ItemTemplate>
                     <DataTemplate x:DataType="models:UsbDiskInfo">
-                      <TextBlock Text="{Binding DisplayLabel}" />
+                      <TextBlock Text="{Binding DisplayLabel}" FontSize="12" FontWeight="SemiBold" />
                     </DataTemplate>
                   </ComboBox.ItemTemplate>
                 </ComboBox>
-
-                <TextBlock IsVisible="{Binding HasNoUsbDrives}"
-                           Text="Nessuna unità USB rimovibile rilevata. Inserisci una chiavetta USB (8 GB o 16 GB+) e premi 'Aggiorna USB'."
-                           FontSize="11"
-                           Foreground="#F59E0B"
-                           TextWrapping="Wrap" />
-
-                <CheckBox IsChecked="{Binding ConfirmEraseUsb}"
-                          Margin="0,4,0,0">
-                  <TextBlock Text="Confermo che tutti i dati presenti sulla chiavetta USB verranno cancellati definitivamente."
-                             FontSize="11.5"
-                             Foreground="#FCA5A5"
-                             TextWrapping="Wrap" />
-                </CheckBox>
               </StackPanel>
             </Border>
 
-            <!-- Pulsanti Azione -->
-            <Grid ColumnDefinitions="*,Auto">
-              <Button Classes="primary"
-                      HorizontalAlignment="Stretch"
-                      HorizontalContentAlignment="Center"
-                      Content="Crea USB Avviabile per Mac Intel"
-                      Command="{Binding StartUsbCreationCommand}" />
-
-              <Button Grid.Column="1"
-                      Margin="8,0,0,0"
-                      Classes="secondary"
-                      Content="Annulla"
-                      IsVisible="{Binding IsBusy}"
-                      Command="{Binding CancelActiveJobCommand}" />
-            </Grid>
-
-            <!-- Guida rapida avvio sul Mac Intel -->
-            <Border Background="#0F1D33" BorderBrush="#1E3A8A" BorderThickness="1" CornerRadius="8" Padding="12,10">
-              <StackPanel Spacing="4">
-                <TextBlock Text="Come avviare il Mac Intel dalla USB:" FontSize="12" FontWeight="SemiBold" Foreground="#93C5FD" />
-                <TextBlock Text="1. Inserisci la chiavetta USB nel Mac Intel spento." FontSize="11" Foreground="#CBD5E1" />
-                <TextBlock Text="2. Accendi il Mac e tieni subito premuto il tasto Opzione (⌥ / Alt)." FontSize="11" Foreground="#CBD5E1" />
-                <TextBlock Text="3. Seleziona il volume macOS Base System / Install macOS nello Startup Manager." FontSize="11" Foreground="#CBD5E1" TextWrapping="Wrap" />
+            <!-- Partition Boot Scheme Box -->
+            <Border Background="#090E1A"
+                    BorderBrush="#334155"
+                    BorderThickness="1"
+                    CornerRadius="8"
+                    Padding="12,6"
+                    Margin="0,0,14,0">
+              <StackPanel Spacing="2">
+                <TextBlock Text="SCHEMA AVVIO (OPZIONE ⌥)"
+                           FontSize="9.5"
+                           FontWeight="Bold"
+                           Foreground="#94A3B8" />
+                <ComboBox Width="225"
+                          ItemsSource="{Binding CreationModes}"
+                          SelectedItem="{Binding SelectedCreationMode}" />
               </StackPanel>
             </Border>
+
+            <!-- Erase Safety Checkbox -->
+            <CheckBox IsChecked="{Binding ConfirmEraseUsb}"
+                      VerticalAlignment="Center">
+              <TextBlock Text="{Binding ConfirmEraseLabel}"
+                         FontSize="11"
+                         FontWeight="Medium"
+                         Foreground="#FCA5A5" />
+            </CheckBox>
+
+          </WrapPanel>
+
+          <!-- Right Dock Primary Action: ALWAYS ON SCREEN WITHOUT SCROLLING -->
+          <StackPanel Grid.Column="1"
+                      Orientation="Horizontal"
+                      Spacing="10"
+                      VerticalAlignment="Center"
+                      Margin="16,0,0,0">
+            <Button Classes="ghost-btn"
+                    Padding="14,14"
+                    Content="Annulla"
+                    IsVisible="{Binding IsBusy}"
+                    Command="{Binding CancelActiveJobCommand}" />
+
+            <Button Classes="cta-dock"
+                    Command="{Binding StartUsbCreationCommand}">
+              <StackPanel Orientation="Horizontal" Spacing="10" VerticalAlignment="Center">
+                <Viewbox Width="20" Height="20" VerticalAlignment="Center">
+                  <Canvas Width="24" Height="24">
+                    <Path Data="M 12,2 L 12,17 M 12,2 L 9,5 M 12,2 L 15,5 M 7,10 L 7,12 A 5,5 0 0 0 12,17 M 17,10 L 17,11 A 4,4 0 0 1 13,15 L 12,15"
+                          Stroke="#FFFFFF" StrokeThickness="2" StrokeLineCap="Round" StrokeJoin="Round" />
+                    <Ellipse Canvas.Left="9.5" Canvas.Top="17" Width="5" Height="5"
+                             Stroke="#FFFFFF" StrokeThickness="2" />
+                  </Canvas>
+                </Viewbox>
+                <TextBlock Text="Crea USB Avviabile" VerticalAlignment="Center" />
+              </StackPanel>
+            </Button>
           </StackPanel>
-        </ScrollViewer>
-      </Border>
-    </Grid>
 
-    <!-- ==================== BOTTOM PROGRESS & DIAGNOSTIC LOG ==================== -->
-    <Border Grid.Row="2" Classes="card" Padding="16,12" Margin="0,14,0,0">
-      <Grid RowDefinitions="Auto,Auto,95">
-        <Grid ColumnDefinitions="Auto,*,Auto" Margin="0,0,0,8">
-          <TextBlock Text="{Binding ProgressStage}" FontWeight="Bold" FontSize="13" Foreground="#38BDF8" Margin="0,0,12,0" />
-          <TextBlock Grid.Column="1" Text="{Binding ProgressDetail}" FontSize="12.5" Foreground="#E2E8F0" TextTrimming="CharacterEllipsis" Margin="0,0,12,0" />
-          <TextBlock Grid.Column="2" Text="{Binding ProgressPercentage, StringFormat='{}{0:0}%'}" FontWeight="Bold" FontSize="12.5" Foreground="#93C5FD" />
         </Grid>
-
-        <ProgressBar Grid.Row="1"
-                     Margin="0,0,0,8"
-                     Minimum="0"
-                     Maximum="100"
-                     Height="8"
-                     CornerRadius="4"
-                     Value="{Binding ProgressPercentage}" />
-
-        <Border Grid.Row="2" Background="#0B1120" BorderBrush="#1E293B" BorderThickness="1" CornerRadius="6" Padding="8,6">
-          <ScrollViewer>
-            <ItemsControl ItemsSource="{Binding LogLines}">
-              <ItemsControl.ItemTemplate>
-                <DataTemplate>
-                  <TextBlock Text="{Binding}" FontFamily="Consolas, Menlo, Monospace" FontSize="11" Foreground="#94A3B8" />
-                </DataTemplate>
-              </ItemsControl.ItemTemplate>
-            </ItemsControl>
-          </ScrollViewer>
-        </Border>
-      </Grid>
+      </StackPanel>
     </Border>
 
   </Grid>

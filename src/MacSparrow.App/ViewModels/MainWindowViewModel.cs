@@ -15,27 +15,16 @@ public sealed partial class MainWindowViewModel : ObservableObject
     private readonly MacInstallMediaOrchestrator _orchestrator;
     private CancellationTokenSource? _activeJobCts;
 
-    public ObservableCollection<FamilyFilterOption> FamilyFilters { get; } =
-    [
-        new("Tutte le famiglie Mac Intel", null),
-        new("MacBook Pro", MacFamily.MacBookPro),
-        new("MacBook Air", MacFamily.MacBookAir),
-        new("MacBook (12\" / 13\")", MacFamily.MacBook),
-        new("iMac", MacFamily.iMac),
-        new("iMac Pro", MacFamily.iMacPro),
-        new("Mac mini", MacFamily.MacMini),
-        new("Mac Pro", MacFamily.MacPro)
-    ];
-
+    public ObservableCollection<FamilyFilterOption> FamilyFilters { get; }
     public ObservableCollection<CreationModeOption> CreationModes { get; } =
     [
         new(
-            "Nativa Mac Intel (Partizione GPT Apple HFS+/APFS)",
-            "Consigliata: decomprime il DMG e scrive una partizione Apple nativa avviabile con il tasto Opzione (⌥ / Alt) su qualsiasi vero Mac Intel.",
+            "GPT Nativo Apple HFS+/APFS",
+            "Avviabile con tasto Opzione (⌥ / Alt) su tutti i veri Mac Intel senza TransMac.",
             UsbCreationMode.NativeAppleGptRaw),
         new(
-            "Cartella Recovery FAT32 (com.apple.recovery.boot)",
-            "Formatta la USB in GPT + FAT32 e copia BaseSystem.dmg in \\com.apple.recovery.boot\\ (utile per OpenCore o boot ibrido).",
+            "Cartella Recovery FAT32",
+            "Formatta in GPT + FAT32 e copia BaseSystem.dmg in \\com.apple.recovery.boot\\.",
             UsbCreationMode.Fat32RecoveryFolder)
     ];
 
@@ -81,37 +70,47 @@ public sealed partial class MainWindowViewModel : ObservableObject
     private bool _isAdmin;
 
     [ObservableProperty]
+    private bool _isLogExpanded;
+
+    [ObservableProperty]
     private double _progressPercentage;
 
     [ObservableProperty]
     private string _progressStage = "Pronto";
 
     [ObservableProperty]
-    private string _progressDetail = "Seleziona un modello Mac Intel per visualizzare i sistemi macOS compatibili.";
+    private string _progressDetail = "Seleziona il modello Mac Intel, il sistema macOS e la chiavetta USB nella barra inferiore.";
 
-    [ObservableProperty]
-    private string _statusMessage = string.Empty;
-
-    public string PlatformDisplay => _usbDiskService.PlatformName;
-
-    public string AdminBadgeText => IsAdmin
-        ? "Amministratore attivo"
-        : "Modalità utente standard (elevazione richiesta per scrivere su USB)";
-
+    public string AdminBadgeText => IsAdmin ? "Amministratore Attivo" : "Privilegi Standard";
     public bool ShowElevateButton => !IsAdmin;
 
     public bool HasHardwareNotes => !string.IsNullOrWhiteSpace(SelectedMacModel?.HardwareNotes);
+    public string SelectedMacHardwareNotes => SelectedMacModel?.HardwareNotes is { Length: > 0 } note
+        ? $"⚠ {note}"
+        : string.Empty;
 
-    public string SelectedMacHardwareNotes => SelectedMacModel?.HardwareNotes ?? string.Empty;
+    public string CompatibleHeaderTitle => $"2. Sistemi macOS Compatibili ({CompatibleSystems.Count})";
 
-    public string CompatibleCountSummary => SelectedMacModel is null
-        ? "Nessun Mac selezionato"
-        : $"{CompatibleSystems.Count} sistemi ufficiali per {SelectedMacModel.DisplayName}";
+    public string SelectedMacSummary => SelectedMacModel?.DisplayName ?? "Nessun Mac selezionato";
+    public string SelectedOsSummary => SelectedCompatibleSystem is not null
+        ? $"{SelectedCompatibleSystem.Release.FullDisplayName} ({SelectedCompatibleSystem.Release.FileSystem})"
+        : "Nessun sistema selezionato";
+    public string SelectedSourceSummary => UseAppleOnlineDownload
+        ? "Sorgente: Apple Recovery CDN"
+        : (string.IsNullOrWhiteSpace(LocalImagePath)
+            ? "Sorgente: File Locale (da scegliere)"
+            : $"Sorgente: {Path.GetFileName(LocalImagePath)}");
+
+    public string ConfirmEraseLabel => SelectedUsbDrive is not null
+        ? $"Confermo formattazione\ncompleta di {SelectedUsbDrive.MountSummary} ({SelectedUsbDrive.SizeGb:0.0} GB)"
+        : "Confermo formattazione\ncompleta dell'unità USB";
 
     public bool OnlineSourceAvailableForSelectedOs =>
         SelectedCompatibleSystem?.Release.SupportsAppleOnlineRecovery ?? true;
 
     public bool HasNoUsbDrives => UsbDrives.Count == 0;
+    public bool ShowProgressStrip => IsBusy || ProgressPercentage > 0 || IsLogExpanded;
+    public string ToggleLogButtonText => IsLogExpanded ? "Nascondi Log ▾" : "Log Diagnostico ▴";
 
     public bool CanStartCreation =>
         !IsBusy &&
@@ -123,45 +122,53 @@ public sealed partial class MainWindowViewModel : ObservableObject
             ? SelectedCompatibleSystem.Release.SupportsAppleOnlineRecovery
             : !string.IsNullOrWhiteSpace(LocalImagePath));
 
-    /// <summary>
-    /// Delegate iniettato dalla Window per aprire il selettore file nativo Avalonia StorageProvider.
-    /// </summary>
     public Func<Task<string?>>? PickLocalImageFileAsync { get; set; }
-
-    /// <summary>
-    /// Delegate invocato dopo il riavvio con privilegi elevati per chiudere l'istanza corrente.
-    /// </summary>
     public Action? CloseApplicationAction { get; set; }
 
     public MainWindowViewModel(IUsbDiskService usbDiskService)
     {
         _usbDiskService = usbDiskService;
         _orchestrator = new MacInstallMediaOrchestrator(usbDiskService);
+
+        var all = IntelMacDatabase.AllModels;
+        FamilyFilters =
+        [
+            new("Tutte le famiglie", null, all.Count),
+            new("MacBook Pro", MacFamily.MacBookPro, all.Count(m => m.Family == MacFamily.MacBookPro)),
+            new("MacBook Air", MacFamily.MacBookAir, all.Count(m => m.Family == MacFamily.MacBookAir)),
+            new("MacBook", MacFamily.MacBook, all.Count(m => m.Family == MacFamily.MacBook)),
+            new("iMac", MacFamily.iMac, all.Count(m => m.Family == MacFamily.iMac)),
+            new("iMac Pro", MacFamily.iMacPro, all.Count(m => m.Family == MacFamily.iMacPro)),
+            new("Mac mini", MacFamily.MacMini, all.Count(m => m.Family == MacFamily.MacMini)),
+            new("Mac Pro", MacFamily.MacPro, all.Count(m => m.Family == MacFamily.MacPro))
+        ];
+
         _selectedFamilyFilter = FamilyFilters[0];
         _selectedCreationMode = CreationModes[0];
         _isAdmin = _usbDiskService.HasAdministrativePrivileges();
 
         RefreshMacModelsList();
-        AppendLog($"MacSparrow avviato su {_usbDiskService.PlatformName}.");
-        AppendLog($"Database caricato: {IntelMacDatabase.AllModels.Count} generazioni Mac Intel (2006–2020) e {MacOsCatalog.All.Count} release macOS.");
+        AppendLog($"MacSparrow avviato su {_usbDiskService.PlatformName} (Admin: {(_isAdmin ? "Sì" : "No")}).");
+        AppendLog($"Database pronto: {all.Count} generazioni Mac Intel (2006–2020) e {MacOsCatalog.All.Count} release macOS.");
     }
 
     partial void OnSelectedFamilyFilterChanged(FamilyFilterOption? value) => RefreshMacModelsList();
-
     partial void OnSearchQueryChanged(string value) => RefreshMacModelsList();
 
     partial void OnSelectedMacModelChanged(IntelMacModel? value)
     {
         OnPropertyChanged(nameof(HasHardwareNotes));
         OnPropertyChanged(nameof(SelectedMacHardwareNotes));
+        OnPropertyChanged(nameof(SelectedMacSummary));
         RefreshCompatibleSystems();
-        OnPropertyChanged(nameof(CompatibleCountSummary));
+        OnPropertyChanged(nameof(CompatibleHeaderTitle));
         NotifyCanStartChanged();
     }
 
     partial void OnSelectedCompatibleSystemChanged(CompatibleOsItemViewModel? value)
     {
         OnPropertyChanged(nameof(OnlineSourceAvailableForSelectedOs));
+        OnPropertyChanged(nameof(SelectedOsSummary));
         if (value is not null && !value.Release.SupportsAppleOnlineRecovery)
         {
             UseLocalDiskImage = true;
@@ -172,41 +179,69 @@ public sealed partial class MainWindowViewModel : ObservableObject
 
     partial void OnUseAppleOnlineDownloadChanged(bool value)
     {
-        if (value && UseLocalDiskImage)
-        {
-            UseLocalDiskImage = false;
-        }
-        else if (!value && !UseLocalDiskImage)
-        {
-            UseLocalDiskImage = true;
-        }
+        if (value && UseLocalDiskImage) UseLocalDiskImage = false;
+        else if (!value && !UseLocalDiskImage) UseLocalDiskImage = true;
+        OnPropertyChanged(nameof(SelectedSourceSummary));
         NotifyCanStartChanged();
     }
 
     partial void OnUseLocalDiskImageChanged(bool value)
     {
-        if (value && UseAppleOnlineDownload)
-        {
-            UseAppleOnlineDownload = false;
-        }
-        else if (!value && !UseAppleOnlineDownload)
-        {
-            UseAppleOnlineDownload = true;
-        }
+        if (value && UseAppleOnlineDownload) UseAppleOnlineDownload = false;
+        else if (!value && !UseAppleOnlineDownload) UseAppleOnlineDownload = true;
+        OnPropertyChanged(nameof(SelectedSourceSummary));
         NotifyCanStartChanged();
     }
 
-    partial void OnLocalImagePathChanged(string value) => NotifyCanStartChanged();
+    partial void OnLocalImagePathChanged(string value)
+    {
+        OnPropertyChanged(nameof(SelectedSourceSummary));
+        NotifyCanStartChanged();
+    }
 
     partial void OnSelectedUsbDriveChanged(UsbDiskInfo? value)
     {
         ConfirmEraseUsb = false;
+        OnPropertyChanged(nameof(ConfirmEraseLabel));
         NotifyCanStartChanged();
     }
 
     partial void OnConfirmEraseUsbChanged(bool value) => NotifyCanStartChanged();
 
-    partial void OnIsBusyChanged(bool value) => NotifyCanStartChanged();
+    partial void OnIsBusyChanged(bool value)
+    {
+        OnPropertyChanged(nameof(ShowProgressStrip));
+        NotifyCanStartChanged();
+    }
+
+    partial void OnProgressPercentageChanged(double value) => OnPropertyChanged(nameof(ShowProgressStrip));
+
+    partial void OnIsLogExpandedChanged(bool value)
+    {
+        OnPropertyChanged(nameof(ShowProgressStrip));
+        OnPropertyChanged(nameof(ToggleLogButtonText));
+    }
+
+    [RelayCommand]
+    private void SelectOnlineSource()
+    {
+        if (OnlineSourceAvailableForSelectedOs)
+        {
+            UseAppleOnlineDownload = true;
+        }
+    }
+
+    [RelayCommand]
+    private void SelectLocalSource()
+    {
+        UseLocalDiskImage = true;
+    }
+
+    [RelayCommand]
+    private void ToggleLogDrawer()
+    {
+        IsLogExpanded = !IsLogExpanded;
+    }
 
     private void NotifyCanStartChanged()
     {
@@ -267,6 +302,7 @@ public sealed partial class MainWindowViewModel : ObservableObject
             OnPropertyChanged(nameof(HasNoUsbDrives));
             SelectedUsbDrive = UsbDrives.FirstOrDefault(d => d.DeviceId == previousDevice)
                                ?? UsbDrives.FirstOrDefault();
+            OnPropertyChanged(nameof(ConfirmEraseLabel));
 
             AppendLog(UsbDrives.Count > 0
                 ? $"Rilevate {UsbDrives.Count} unità USB rimovibili."
@@ -319,14 +355,15 @@ public sealed partial class MainWindowViewModel : ObservableObject
         if (!_usbDiskService.HasAdministrativePrivileges())
         {
             ProgressStage = "Privilegi richiesti";
-            ProgressDetail = "Clicca su 'Riavvia come Amministratore' in alto a destra per scrivere sull'unità USB.";
-            AppendLog("ATTENZIONE: per scrivere sui settori fisici della USB occorre eseguire MacSparrow come Amministratore.");
+            ProgressDetail = "Esegui MacSparrow come Amministratore per scrivere sui settori fisici della USB.";
+            IsLogExpanded = true;
+            AppendLog("ATTENZIONE: privilegi di Amministratore richiesti.");
             return;
         }
 
         IsBusy = true;
-        ProgressPercentage = 0;
-        ProgressStage = "Avvio operazione...";
+        ProgressPercentage = 1;
+        ProgressStage = "Avvio...";
         ProgressDetail = $"Preparazione {SelectedCompatibleSystem.Release.FullDisplayName} per {SelectedMacModel.DisplayName}";
 
         _activeJobCts = new CancellationTokenSource();
@@ -354,7 +391,7 @@ public sealed partial class MainWindowViewModel : ObservableObject
 
         try
         {
-            AppendLog($"=== Avvio creazione USB: {SelectedCompatibleSystem.Release.FullDisplayName} su {SelectedUsbDrive.DisplayLabel} ===");
+            AppendLog($"=== Creazione USB: {SelectedCompatibleSystem.Release.FullDisplayName} -> {SelectedUsbDrive.DisplayLabel} ===");
 
             await Task.Run(() => _orchestrator.CreateBootableUsbAsync(
                 request,
@@ -374,6 +411,7 @@ public sealed partial class MainWindowViewModel : ObservableObject
         {
             ProgressStage = "Errore";
             ProgressDetail = ex.Message;
+            IsLogExpanded = true;
             AppendLog($"ERRORE: {ex.Message}");
         }
         finally
